@@ -1,0 +1,64 @@
+# Default training config for the deblurring pipeline.
+# Any value can be overridden from the CLI:  --set train.lr=2e-4 data.num_workers=2
+
+name: nafnet_w32_2          # run name -> runs/<name>/
+output_dir: runs
+seed: 42
+
+data:
+  train_dir: data/DIV2K_train_HR_sub   # created by scripts/download_data.py
+  val_dir: data/DIV2K_valid_HR
+  patch_size: 256                      # random training crop size
+  val_crop: 512                        # center crop used for validation
+  val_max_images: 100
+  num_workers: 4
+
+# Synthetic degradation: sharp image -> blurry image (applied on the fly)
+degradation:
+  p_sharp: 0.05            # fraction of samples left unblurred (teaches "do no harm")
+  p_gaussian: 0.5          # otherwise motion blur
+  max_kernel_size: 31
+  gaussian_sigma: [0.5, 4.0]
+  p_anisotropic: 0.5
+  motion_length: [5, 31]
+  p_linear_motion: 0.3     # straight-line motion vs. random camera-shake trajectory
+  p_noise: 0.5
+  noise_sigma: [0.0, 0.02]
+  p_jpeg: 0.3
+  jpeg_quality: [60, 95]
+
+model:
+  name: nafnet
+  width: 32
+  enc_blocks: [1, 1, 2, 4]
+  middle_blocks: 2
+  dec_blocks: [1, 1, 1, 1]
+
+train:
+  batch_size: 8
+  iters: 100000
+  lr: 5.0e-4
+  min_lr: 1.0e-7
+  weight_decay: 1.0e-4
+  betas: [0.9, 0.9]
+  warmup_iters: 1000
+  grad_clip: 1.0
+  ema_decay: 0.999
+  amp: true
+  fft_weight: 0.05
+  log_every: 100
+  val_every: 2000
+  save_every: 2000
+  n_samples: 4             # validation images saved as side-by-side samples
+
+# Merged on top of everything above when train.py is run with --quick
+quick:
+  name: quick_test
+  data:
+    val_max_images: 10
+  train:
+    iters: 2000
+    warmup_iters: 100
+    log_every: 50
+    val_every: 500
+    save_every: 500

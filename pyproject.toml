@@ -1,0 +1,42 @@
+[project]
+name = "deblur"
+version = "0.1.0"
+description = "End-to-end PyTorch pipeline for training an image deblurring model (NAFNet) on DIV2K."
+readme = "README.md"
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    "torch>=2.7",
+    "torchvision>=0.22",
+    "numpy",
+    "pillow",
+    "pyyaml",
+    "tqdm",
+    "tensorboard",
+    "requests",
+]
+
+[project.optional-dependencies]
+onnx = ["onnx", "onnxscript"]
+
+[dependency-groups]
+dev = ["pytest"]
+
+# RTX 50-series (Blackwell) GPUs need PyTorch built against CUDA 12.8+.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128" }]
+torchvision = [{ index = "pytorch-cu128" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["deblur"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
