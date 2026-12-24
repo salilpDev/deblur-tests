@@ -6,12 +6,11 @@
 import argparse
 from pathlib import Path
 
-import torch
 from tqdm import tqdm
 
 from deblur.data.dataset import IMG_EXTS
-from deblur.models import build_model
-from deblur.utils import get_device, load_checkpoint, load_image, save_image, tiled_inference
+from deblur.inference import deblur_image, load_model
+from deblur.utils import get_device, load_image, save_image
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
@@ -24,10 +23,7 @@ if __name__ == "__main__":
     args = ap.parse_args()
 
     device = get_device()
-    ck = load_checkpoint(args.ckpt, map_location=device)
-    model = build_model(ck["cfg"]["model"]).to(device)
-    model.load_state_dict(ck["ema"])
-    model.eval()
+    model = load_model(args.ckpt, device)
 
     src = Path(args.input)
     files = [src] if src.is_file() else sorted(p for p in src.iterdir() if p.suffix.lower() in IMG_EXTS)
@@ -35,11 +31,7 @@ if __name__ == "__main__":
         raise SystemExit(f"no images found in {src}")
     out_dir = Path(args.out)
     for f in tqdm(files, desc="deblurring"):
-        res = load_image(f)
-        
-        for i in range(args.passes):
-            with torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
-                res = tiled_inference(model, res, tile=args.tile, overlap=args.overlap, device=device)
-                
-        save_image(res.float(), out_dir / f"{f.stem}_deblurred.png")
+        res = deblur_image(model, load_image(f), tile=args.tile, overlap=args.overlap,
+                           passes=args.passes, device=device)
+        save_image(res, out_dir / f"{f.stem}_deblurred.png")
     print(f"saved {len(files)} image(s) to {out_dir}")

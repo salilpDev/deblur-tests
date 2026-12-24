@@ -58,9 +58,13 @@ def load_checkpoint(path: str | Path, map_location="cpu") -> dict:
 
 # ---------- image I/O ----------
 
-def load_image(path: str | Path) -> torch.Tensor:
-    arr = np.asarray(Image.open(path).convert("RGB"), dtype=np.float32) / 255.0
+def image_to_tensor(im: Image.Image) -> torch.Tensor:
+    arr = np.asarray(im.convert("RGB"), dtype=np.float32) / 255.0
     return torch.from_numpy(arr).permute(2, 0, 1).contiguous()
+
+
+def load_image(path: str | Path) -> torch.Tensor:
+    return image_to_tensor(Image.open(path))
 
 
 def save_image(img: torch.Tensor, path: str | Path) -> None:
@@ -73,13 +77,20 @@ def save_image(img: torch.Tensor, path: str | Path) -> None:
 
 @torch.no_grad()
 def tiled_inference(
-    model: nn.Module, img: torch.Tensor, tile: int = 512, overlap: int = 32, device=None
+    model: nn.Module, img: torch.Tensor, tile: int = 512, overlap: int = 32, device=None,
+    on_tile=None,
 ) -> torch.Tensor:
-    """Run the model on an arbitrarily large CHW image by blending overlapping tiles."""
+    """Run the model on an arbitrarily large CHW image by blending overlapping tiles.
+
+    ``on_tile(done, total)``, if given, is called after each tile.
+    """
     device = device or next(model.parameters()).device
     c, h, w = img.shape
     if h <= tile and w <= tile:
-        return model(img[None].to(device))[0].cpu()
+        res = model(img[None].to(device))[0].cpu()
+        if on_tile:
+            on_tile(1, 1)
+        return res
 
     # The U-Net's strided convs are only shift-equivariant by multiples of 2**levels, so keep
     # every tile origin on that grid; otherwise tiles disagree with each other and seams show.
@@ -102,6 +113,7 @@ def tiled_inference(
         ys.append(-(-(h - tile) // align) * align)
     if xs[-1] + tile < w:
         xs.append(-(-(w - tile) // align) * align)
+    done, total = 0, len(ys) * len(xs)
     for y in ys:
         for x in xs:
             y1, x1 = min(y + tile, h), min(x + tile, w)
@@ -110,4 +122,7 @@ def tiled_inference(
             m = mask[:, : y1 - y, : x1 - x]
             out[:, y:y1, x:x1] += pred * m
             weight[:, y:y1, x:x1] += m
+            done += 1
+            if on_tile:
+                on_tile(done, total)
     return out / weight.clamp_min(1e-8)

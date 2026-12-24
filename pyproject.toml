@@ -17,6 +17,9 @@ dependencies = [
 
 [project.optional-dependencies]
 onnx = ["onnx", "onnxscript"]
+ui = [
+    "gradio>=6.34.0",
+]
 
 [dependency-groups]
 dev = ["pytest"]

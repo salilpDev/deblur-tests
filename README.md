@@ -28,7 +28,11 @@ uv run python scripts/evaluate.py --ckpt runs/nafnet_w32/best.pt
 
 # 5. Deblur your own images (any size; tiled)
 uv run python scripts/infer.py --ckpt runs/nafnet_w32/best.pt --input photo.jpg
+
+# 6. Deblur in the browser
+uv run --extra ui python scripts/app.py
 ```
+For the browser UI, open the printed address; it needs a trained checkpoint under `runs/`.
 Config overrides: `--set train.batch_size=4 data.num_workers=2 model.width=48`.
 Out of GPU memory? Lower `train.batch_size` / `data.patch_size`, or `--tile 256` at inference.
 
@@ -37,6 +41,7 @@ Out of GPU memory? Lower `train.batch_size` / `data.patch_size`, or `--tile 256`
 - `deblur/data/`: degradations (blur kernels), dataset, DIV2K download
 - `deblur/models/nafnet.py`: model; `losses.py`, `metrics.py`: Charbonnier+FFT loss, PSNR/SSIM
 - `deblur/engine.py`: train/validate loop (AMP bf16, EMA, cosine LR, checkpoints, TensorBoard)
-- `scripts/`: download, train, evaluate, infer, export_onnx (`uv sync --extra onnx`)
+- `deblur/inference.py`: model loading and inference shared by `infer.py` and the UI; `deblur/ui.py`: web UI
+- `scripts/`: download, train, evaluate, infer, app (`uv sync --extra ui`), export_onnx (`uv sync --extra onnx`)
 
 Note: the model is trained on *synthetic* blur; it works best on blur similar to the training distribution.
